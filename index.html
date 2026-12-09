@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulasi Pertumbuhan Batas Butir</title>
+<style>
+  :root { --bg:#f3f6fb; --card:#ffffff; --ink:#172033; --muted:#64748b; --line:#e2e8f0; --blue:#2563eb; --blue2:#dbeafe; --green:#059669; --red:#dc2626; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:Inter,Segoe UI,Arial,sans-serif; }
+  .topbar { background:linear-gradient(120deg,#102344,#1d4f91); color:white; padding:26px 22px; }
+  .topbar-inner { max-width:1380px; margin:auto; }
+  .eyebrow { font-size:12px; letter-spacing:1.5px; opacity:.8; font-weight:700; }
+  h1 { margin:8px 0 6px; font-size:clamp(22px,3vw,32px); }
+  .subtitle { margin:0; color:#dbeafe; font-size:14px; }
+  .container { max-width:1380px; padding:22px; margin:0 auto; }
+  .layout { display:grid; grid-template-columns:310px minmax(0,1fr); gap:18px; align-items:start; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; box-shadow:0 4px 18px rgba(15,23,42,.045); }
+  .controls { padding:20px; }
+  .section-title { font-size:15px; font-weight:750; margin:0 0 15px; }
+  .field { margin-bottom:13px; }
+  label { display:block; font-size:12px; color:#475569; font-weight:650; margin-bottom:6px; }
+  input, select { width:100%; border:1px solid #cbd5e1; border-radius:9px; padding:10px 11px; color:var(--ink); background:#fff; font:inherit; font-size:14px; outline:none; }
+  input:focus, select:focus { border-color:var(--blue); box-shadow:0 0 0 3px rgba(37,99,235,.12); }
+  .hint { color:var(--muted); font-size:11px; line-height:1.5; margin-top:5px; }
+  .actions { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:18px; }
+  button { border:0; border-radius:9px; padding:11px 12px; font-weight:700; font-size:13px; cursor:pointer; }
+  button.primary { grid-column:1/-1; background:var(--blue); color:#fff; }
+  button.primary:hover { background:#1d4ed8; }
+  button.secondary { background:#eaf0f8; color:#24334d; }
+  button.secondary:hover { background:#dce7f5; }
+  button:disabled { opacity:.55; cursor:not-allowed; }
+  .equation { margin-top:18px; padding:13px; border-radius:11px; background:#f8fafc; border:1px solid var(--line); font-size:13px; line-height:1.8; }
+  .equation strong { display:block; margin-bottom:4px; }
+  .right { min-width:0; display:grid; gap:18px; }
+  .panel { padding:18px 20px; min-width:0; }
+  .panel-head { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+  .panel-head h2 { margin:0; font-size:16px; }
+  .status { color:var(--muted); font-size:12px; }
+  .chart-wrap { width:100%; height:360px; position:relative; }
+  canvas { width:100%; height:100%; display:block; }
+  .table-wrap { overflow:auto; max-height:390px; border:1px solid var(--line); border-radius:10px; }
+  table { width:100%; border-collapse:collapse; white-space:nowrap; font-size:12px; }
+  th,td { padding:10px 12px; border-bottom:1px solid var(--line); text-align:right; }
+  th { position:sticky; top:0; background:#f1f5f9; color:#334155; z-index:1; font-weight:750; }
+  th:first-child,td:first-child { text-align:center; }
+  tbody tr:hover { background:#f8fafc; }
+  .summary-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:14px; }
+  .metric { padding:13px; border:1px solid var(--line); border-radius:11px; background:#fbfdff; }
+  .metric .name { font-size:11px; color:var(--muted); margin-bottom:5px; }
+  .metric .value { font-weight:750; font-size:17px; overflow-wrap:anywhere; }
+  .method-results { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .method-card { border:1px solid var(--line); border-radius:11px; padding:12px; }
+  .method-card h3 { margin:0 0 8px; font-size:13px; }
+  .method-card p { margin:4px 0; color:#475569; font-size:12px; }
+  .notice { margin-top:13px; padding:10px 12px; border-radius:9px; color:#475569; background:#f8fafc; font-size:11px; line-height:1.55; }
+  .error { display:none; margin-top:12px; color:#991b1b; background:#fef2f2; border:1px solid #fecaca; padding:10px 12px; border-radius:9px; font-size:12px; }
+  .footer { text-align:center; color:#94a3b8; font-size:11px; padding:20px 0 8px; }
+  @media (max-width:900px) { .layout { grid-template-columns:1fr; } .controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 14px; } .controls .section-title,.controls .actions,.controls .equation,.controls .error { grid-column:1/-1; } }
+  @media (max-width:560px) { .container { padding:13px; } .topbar { padding:22px 16px; } .controls { display:block; } .summary-grid { grid-template-columns:1fr 1fr; } .method-results { grid-template-columns:1fr; } .chart-wrap { height:280px; } .panel { padding:15px; } }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="eyebrow">FISIKA KOMPUTASI · SIMULASI NUMERIK</div>
+    <h1>Simulasi Pertumbuhan Batas Butir</h1>
+    <p class="subtitle">Perbandingan metode Euler, Heun, Midpoint, dan Runge–Kutta Orde 4 terhadap solusi eksak.</p>
+  </div>
+</header>
+<main class="container">
+  <div class="layout">
+    <aside class="card controls">
+      <h2 class="section-title">Pengaturan simulasi</h2>
+      <div class="field"><label for="D0">Ukuran butir awal, D₀ (µm)</label><input id="D0" type="number" min="0.000001" step="any" value="10"></div>
+      <div class="field"><label for="K0">Faktor pra-eksponensial, K₀</label><input id="K0" type="number" min="0.000001" step="any" value="100000000"></div>
+      <div class="field"><label for="Q">Energi aktivasi, Q (J/mol)</label><input id="Q" type="number" min="0" step="any" value="120000"></div>
+      <div class="field"><label for="R">Konstanta gas, R (J/mol·K)</label><input id="R" type="number" min="0.000001" step="any" value="8.314"></div>
+      <div class="field"><label for="T">Temperatur, T (K)</label><input id="T" type="number" min="0.000001" step="any" value="800"></div>
+      <div class="field"><label for="tStop">Waktu akhir (s)</label><input id="tStop" type="number" min="0.000001" step="any" value="10"></div>
+      <div class="field"><label for="h">Langkah waktu, h (s)</label><input id="h" type="number" min="0.000001" step="any" value="1"></div>
+      <div class="field"><label for="method">Metode numerik</label>
+        <select id="method">
+          <option value="Semua metode">Semua metode</option>
+          <option value="Euler">Euler</option>
+          <option value="Heun">Heun</option>
+          <option value="Midpoint">Midpoint</option>
+          <option value="RK4">RK4</option>
+        </select>
+        <div class="hint">Pilih satu metode untuk melihat hasilnya sendiri, atau pilih semua metode untuk membandingkan.</div>
+      </div>
+      <div class="actions">
+        <button class="primary" id="runBtn">▶ Jalankan simulasi</button>
+        <button class="secondary" id="resetBtn">Reset parameter</button>
+        <button class="secondary" id="csvBtn">Ekspor CSV</button>
+      </div>
+      <div class="equation">
+        <strong>Model pertumbuhan butir</strong>
+        dD/dt = K / (2D)<br>
+        K = K₀ exp[−Q/(RT)]<br><br>
+        <strong>Solusi eksak</strong>
+        D(t) = √(D₀² + Kt)
+      </div>
+      <div class="notice">Catatan: satuan ukuran butir menggunakan µm dan waktu menggunakan sekon. Pastikan satuan K₀ konsisten dengan model yang digunakan.</div>
+      <div class="error" id="errorBox"></div>
+    </aside>
+
+    <section class="right">
+      <div class="card panel">
+        <div class="panel-head"><h2>Grafik pertumbuhan ukuran butir</h2><span class="status" id="status">Menghitung simulasi awal...</span></div>
+        <div class="chart-wrap"><canvas id="chart" aria-label="Grafik ukuran butir terhadap waktu"></canvas></div>
+      </div>
+      <div class="card panel">
+        <div class="panel-head"><h2>Tabel hasil perhitungan</h2><span class="status" id="tableInfo">Nilai setiap langkah waktu</span></div>
+        <div class="table-wrap">
+          <table id="resultTable"><thead></thead><tbody></tbody></table>
+        </div>
+      </div>
+      <div class="card panel">
+        <div class="panel-head"><h2>Ringkasan dan analisis error</h2><span class="status">Error absolut pada waktu akhir</span></div>
+        <div class="summary-grid" id="metrics"></div>
+        <div class="method-results" id="methodResults"></div>
+      </div>
+    </section>
+  </div>
+  <div class="footer">Aplikasi simulasi Fisika Komputasi · Berjalan lokal di browser</div>
+</main>
+<script>
+(function () {
+  'use strict';
+  const methodNames = ['Euler', 'Heun', 'Midpoint', 'RK4'];
+  const defaults = {D0:10, K0:1e8, Q:120000, R:8.314, T:800, tStop:10, h:1};
+  let latest = null;
+  const $ = id => document.getElementById(id);
+
+  function readParams() {
+    const p = {};
+    for (const key of Object.keys(defaults)) {
+      p[key] = Number($(key).value);
+      if (!Number.isFinite(p[key])) throw new Error('Parameter ' + key + ' harus berupa angka yang valid.');
+    }
+    if (p.D0 <= 0) throw new Error('Ukuran butir awal D₀ harus lebih besar dari 0.');
+    if (p.K0 <= 0) throw new Error('Faktor pra-eksponensial K₀ harus lebih besar dari 0.');
+    if (p.Q < 0) throw new Error('Energi aktivasi Q tidak boleh negatif.');
+    if (p.R <= 0 || p.T <= 0) throw new Error('R dan T harus lebih besar dari 0.');
+    if (p.tStop <= 0 || p.h <= 0) throw new Error('Waktu akhir dan langkah waktu harus lebih besar dari 0.');
+    if (p.tStop / p.h > 5000) throw new Error('Jumlah langkah melebihi 5.000. Perbesar h atau kurangi waktu akhir agar aplikasi tetap responsif.');
+    return p;
+  }
+
+  function stepMethod(method, t, D, step, K) {
+    const f = value => K / (2 * value);
+    let next;
+    if (method === 'Euler') {
+      const k1 = step * f(D);
+      next = D + k1;
+    } else if (method === 'Heun') {
+      const k1 = step * f(D);
+      const k2 = step * f(D + k1);
+      next = D + 0.5 * (k1 + k2);
+    } else if (method === 'Midpoint') {
+      const k1 = step * f(D);
+      const k2 = step * f(D + 0.5 * k1);
+      next = D + k2;
+    } else if (method === 'RK4') {
+      const k1 = step * f(D);
+      const k2 = step * f(D + 0.5 * k1);
+      const k3 = step * f(D + 0.5 * k2);
+      const k4 = step * f(D + k3);
+      next = D + (k1 + 2*k2 + 2*k3 + k4) / 6;
+    }
+    if (!Number.isFinite(next) || next <= 0) throw new Error('Hasil ukuran butir tidak valid. Coba gunakan langkah waktu h yang lebih kecil.');
+    return next;
+  }
+
+  function integrate(method, p, K, X) {
+    let D = p.D0;
+    const values = [D];
+    for (let i = 1; i < X.length; i++) {
+      const step = X[i] - X[i - 1];
+      D = stepMethod(method, X[i - 1], D, step, K);
+      values.push(D);
+    }
+    return values;
+  }
+
+  function simulate() {
+    $('errorBox').style.display = 'none';
+    try {
+      const p = readParams();
+      const K = p.K0 * Math.exp(-p.Q / (p.R * p.T));
+      if (!Number.isFinite(K) || K <= 0) throw new Error('Konstanta pertumbuhan K tidak valid. Periksa parameter yang dimasukkan.');
+      const X = [0];
+      let t = 0;
+      while (t < p.tStop) {
+        const step = Math.min(p.h, p.tStop - t);
+        t += step;
+        X.push(t);
+      }
+      const exact = X.map(time => Math.sqrt(p.D0*p.D0 + K*time));
+      const selected = $('method').value;
+      const active = selected === 'Semua metode' ? methodNames : [selected];
+      const methods = {};
+      active.forEach(name => { methods[name] = integrate(name, p, K, X); });
+      latest = {p, K, X, exact, methods, selected};
+      render();
+      $('status').textContent = 'Simulasi berhasil · ' + X.length + ' titik data';
+      $('tableInfo').textContent = active.join(', ') + ' · ' + X.length + ' baris';
+    } catch (err) {
+      $('errorBox').textContent = err.message;
+      $('errorBox').style.display = 'block';
+      $('status').textContent = 'Simulasi belum berhasil';
+    }
+  }
+
+  function niceNumber(n, digits=6) {
+    if (!Number.isFinite(n)) return '—';
+    return Number(n).toLocaleString('id-ID', {maximumFractionDigits:digits});
+  }
+
+  function renderTable() {
+    const d = latest;
+    const names = Object.keys(d.methods);
+    const headers = ['Waktu (s)', 'Eksak (µm)', ...names.map(n => n + ' (µm)')];
+    $('resultTable').querySelector('thead').innerHTML = '<tr>' + headers.map(h => '<th>' + h + '</th>').join('') + '</tr>';
+    const tbody = $('resultTable').querySelector('tbody');
+    const rows = d.X.map((time, i) => {
+      const cells = [niceNumber(time,4), niceNumber(d.exact[i],8), ...names.map(n => niceNumber(d.methods[n][i],8))];
+      return '<tr>' + cells.map(c => '<td>' + c + '</td>').join('') + '</tr>';
+    });
+    tbody.innerHTML = rows.join('');
+  }
+
+  function renderSummary() {
+    const d = latest, p = d.p;
+    $('metrics').innerHTML = [
+      ['Temperatur', niceNumber(p.T,3) + ' K'],
+      ['Konstanta pertumbuhan, K', niceNumber(d.K,8)],
+      ['Ukuran butir eksak akhir', niceNumber(d.exact[d.exact.length-1],8) + ' µm']
+    ].map(([name,value]) => '<div class="metric"><div class="name">' + name + '</div><div class="value">' + value + '</div></div>').join('');
+    $('methodResults').innerHTML = Object.entries(d.methods).map(([name, values]) => {
+      const last = values[values.length-1];
+      const error = Math.abs(last - d.exact[d.exact.length-1]);
+      return '<div class="method-card"><h3>' + name + '</h3><p>Ukuran butir akhir: <strong>' + niceNumber(last,8) + ' µm</strong></p><p>Error absolut: <strong>' + niceNumber(error,10) + ' µm</strong></p></div>';
+    }).join('');
+  }
+
+  function drawChart() {
+    const d = latest;
+    const canvas = $('chart');
+    const rect = canvas.getBoundingClientRect();
+    const width = Math.max(320, rect.width);
+    const height = Math.max(240, rect.height);
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = Math.floor(width * ratio);
+    canvas.height = Math.floor(height * ratio);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    ctx.clearRect(0,0,width,height);
+
+    const pad = {left:74, right:22, top:22, bottom:57};
+    const plotW = width - pad.left - pad.right;
+    const plotH = height - pad.top - pad.bottom;
+    const allY = [...d.exact, ...Object.values(d.methods).flat()];
+    let yMin = Math.min(...allY), yMax = Math.max(...allY);
+    if (Math.abs(yMax-yMin) < 1e-12) { yMin -= 1; yMax += 1; }
+    const margin = (yMax-yMin)*0.12;
+    yMin = Math.max(0, yMin-margin); yMax += margin;
+    const xMin = 0, xMax = d.p.tStop;
+    const px = x => pad.left + (x-xMin)/(xMax-xMin)*plotW;
+    const py = y => pad.top + (yMax-y)/(yMax-yMin)*plotH;
+
+    ctx.font = '11px Segoe UI, Arial';
+    ctx.lineWidth = 1;
+    for (let i=0;i<=5;i++) {
+      const y = pad.top + plotH*i/5;
+      const value = yMax - (yMax-yMin)*i/5;
+      ctx.strokeStyle = '#e5eaf1'; ctx.beginPath(); ctx.moveTo(pad.left,y); ctx.lineTo(width-pad.right,y); ctx.stroke();
+      ctx.fillStyle = '#64748b'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      ctx.fillText(Number(value).toPrecision(4), pad.left-9, y);
+    }
+    for (let i=0;i<=5;i++) {
+      const x = pad.left + plotW*i/5;
+      const value = xMin + (xMax-xMin)*i/5;
+      ctx.strokeStyle = '#edf1f6'; ctx.beginPath(); ctx.moveTo(x,pad.top); ctx.lineTo(x,pad.top+plotH); ctx.stroke();
+      ctx.fillStyle = '#64748b'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText(niceNumber(value,3), x, pad.top+plotH+9);
+    }
+    ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.2; ctx.strokeRect(pad.left,pad.top,plotW,plotH);
+    ctx.fillStyle = '#334155'; ctx.font = '12px Segoe UI, Arial'; ctx.textAlign = 'center';
+    ctx.fillText('Waktu (s)', pad.left+plotW/2, height-12);
+    ctx.save(); ctx.translate(17,pad.top+plotH/2); ctx.rotate(-Math.PI/2); ctx.fillText('Ukuran butir, D (µm)',0,0); ctx.restore();
+
+    const palette = {Euler:'#2563eb', Heun:'#059669', Midpoint:'#d97706', RK4:'#7c3aed'};
+    function line(values, color, dashed, lineWidth) {
+      ctx.beginPath(); ctx.strokeStyle=color; ctx.lineWidth=lineWidth;
+      ctx.setLineDash(dashed ? [7,5] : []);
+      values.forEach((v,i) => { const x=px(d.X[i]), y=py(v); if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); });
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    line(d.exact,'#172033',true,2.4);
+    Object.entries(d.methods).forEach(([name, values]) => line(values,palette[name],false,2));
+
+    const legends = [['Solusi eksak','#172033',true], ...Object.keys(d.methods).map(name => [name,palette[name],false])];
+    ctx.font='11px Segoe UI, Arial';
+    const totalWidth = legends.reduce((sum,item)=>sum+ctx.measureText(item[0]).width+35,0);
+    let lx = Math.max(pad.left, (width-totalWidth)/2);
+    const ly = 8;
+    legends.forEach(([name,color,dashed]) => {
+      ctx.strokeStyle=color; ctx.lineWidth=2.4; ctx.setLineDash(dashed?[5,3]:[]); ctx.beginPath(); ctx.moveTo(lx,ly+6); ctx.lineTo(lx+20,ly+6); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle='#334155'; ctx.textAlign='left'; ctx.textBaseline='middle'; ctx.fillText(name,lx+25,ly+6);
+      lx += ctx.measureText(name).width+35;
+    });
+  }
+
+  function render() { renderTable(); renderSummary(); drawChart(); }
+
+  function exportCSV() {
+    if (!latest) return;
+    const d = latest, names = Object.keys(d.methods);
+    const header = ['Waktu (s)','Solusi eksak (um)', ...names.map(n => n+' (um)')];
+    const rows = d.X.map((t,i) => [t,d.exact[i],...names.map(n => d.methods[n][i])]);
+    const csv = [header,...rows].map(row => row.map(v => '"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n');
+    const blob = new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8;'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href=url; a.download='hasil_pertumbuhan_batas_butir.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  }
+
+  $('runBtn').addEventListener('click', simulate);
+  $('method').addEventListener('change', simulate);
+  $('resetBtn').addEventListener('click', () => { Object.entries(defaults).forEach(([key,value]) => $(key).value=value); $('method').value='Semua metode'; simulate(); });
+  $('csvBtn').addEventListener('click', exportCSV);
+  window.addEventListener('resize', () => { if (latest) drawChart(); });
+  simulate();
+})();
+</script>
+</body>
+</html>
